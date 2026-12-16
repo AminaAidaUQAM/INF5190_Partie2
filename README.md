@@ -6,8 +6,6 @@ Application monopage (SPA) de commande de pizzas.
 - **Backend** : Node.js + Express 5 (`server.js`, `routes/`)
 - **Base de données** : PostgreSQL (`db/`)
 
-> Les sections Tests et Déploiement seront complétées par l'équipe.
-
 ---
 
 ## Structure du projet
@@ -17,7 +15,6 @@ Application monopage (SPA) de commande de pizzas.
 ├── server.js              Démarre le serveur (app.listen)
 ├── app.js                 App Express : "/" (SPA) + "/api/..." (exportée pour les tests)
 ├── package.json           Dépendances et scripts du backend
-├── .env.example           Modèle des variables d'environnement (copier en .env)
 ├── db/
 │   ├── schema.sql         Création des tables + données initiales
 │   ├── init.js            Exécute schema.sql (npm run db:init)
@@ -35,6 +32,10 @@ Application monopage (SPA) de commande de pizzas.
 ├── middleware/
 │   ├── auth.js            exigerAdmin (API -> 401) et exigerConnexion (pages -> /api/login)
 │   └── session.js         Configuration express-session (sessions stockées dans PostgreSQL)
+├── tests/
+│   ├── api.test.js                     Tests automatisés (Node test runner + Supertest)
+│   ├── pizzeria_postman_collection.json Collection de tests Postman
+│   └── postman_test_results.json       Résultats d'exécution Postman
 ├── views/                 Pages HTML serveur de /api/login et /api/gestion
 ├── public/admin.css       Style de ces pages (servi sous /api/static/)
 └── frontend/              SPA React (TP1)
@@ -51,7 +52,7 @@ Prérequis : **Node.js 20+** et **PostgreSQL** (installé localement ou via Dock
 npm install
 
 # 2. Variables d'environnement
-cp .env.example .env        # puis modifier DATABASE_URL dans .env
+# Créer un fichier .env à la racine avec PORT, DATABASE_URL, DB_SSL et SESSION_SECRET
 
 # 3. Créer la base (une seule fois), puis les tables + données initiales
 createdb pizzeria           # ou via pgAdmin
@@ -77,13 +78,13 @@ docker run -d --name pizzeria-pg -e POSTGRES_PASSWORD=motdepasse -e POSTGRES_DB=
 
 ### Variables d'environnement
 
-| Variable       | Description                                              | Exemple                                              |
-| -------------- | -------------------------------------------------------- | ---------------------------------------------------- |
-| `PORT`         | Port du serveur Express                                  | `3000`                                               |
-| `DATABASE_URL` | Chaîne de connexion PostgreSQL                           | `postgresql://postgres:motdepasse@localhost:5432/pizzeria` |
-| `DB_SSL`       | `true` si l'hébergeur exige SSL (production)             | `false`                                              |
-| `SESSION_SECRET` | Secret qui signe le cookie de session (**obligatoire en production**) | chaîne aléatoire de 64 caractères |
-| `NODE_ENV`     | `production` sur l'hébergeur (cookie HTTPS seulement), `test` pour les tests (sessions en mémoire) | `development` |
+| Variable         | Description                                                                                         | Exemple                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `PORT`           | Port du serveur Express                                                                             | `3000`                                                    |
+| `DATABASE_URL`   | Chaîne de connexion PostgreSQL                                                                      | `postgresql://postgres:motdepasse@localhost:5432/pizzeria` |
+| `DB_SSL`         | `true` si l'hébergeur exige SSL (production)                                                        | `false`                                                   |
+| `SESSION_SECRET` | Secret qui signe le cookie de session (**obligatoire en production**)                               | chaîne aléatoire de 64 caractères                         |
+| `NODE_ENV`       | `production` sur l'hébergeur (cookie HTTPS seulement), `test` pour les tests (sessions en mémoire) | `development`                                             |
 
 ---
 
@@ -91,14 +92,14 @@ docker run -d --name pizzeria-pg -e POSTGRES_PASSWORD=motdepasse -e POSTGRES_DB=
 
 Le script [`db/schema.sql`](db/schema.sql) crée les tables et insère les données du TP1. Il est **ré-exécutable** : il supprime puis recrée tout.
 
-| Table              | Rôle                                                                          |
-| ------------------ | ----------------------------------------------------------------------------- |
-| `formats`          | Petite / Moyenne / Grande et leur prix                                        |
-| `garnitures`       | Viandes et légumes (colonne `type` = `viande` ou `legume`) et leur prix       |
-| `commandes`        | Une ligne par commande : date, format, viande, total                          |
-| `commande_legumes` | Les légumes d'une commande (une commande → plusieurs légumes)                 |
-| `administrateurs`  | Comptes admin : `nom_utilisateur` + `mot_de_passe_hash` (bcrypt)               |
-| `session`          | Sessions de connexion (gérée par `connect-pg-simple`)                          |
+| Table              | Rôle                                                                    |
+| ------------------ | ----------------------------------------------------------------------- |
+| `formats`          | Petite / Moyenne / Grande et leur prix                                  |
+| `garnitures`       | Viandes et légumes (colonne `type` = `viande` ou `legume`) et leur prix |
+| `commandes`        | Une ligne par commande : date, format, viande, total                    |
+| `commande_legumes` | Les légumes d'une commande (une commande → plusieurs légumes)           |
+| `administrateurs`  | Comptes admin : `nom_utilisateur` + `mot_de_passe_hash` (bcrypt)         |
+| `session`          | Sessions de connexion (gérée par `connect-pg-simple`)                    |
 
 **Choix de conception** : une commande enregistre les *noms* du format, de la viande et des légumes au moment où elle est passée. Ainsi, supprimer une garniture plus tard ne modifie pas l'historique des commandes.
 
@@ -110,28 +111,28 @@ Toutes les réponses sont en JSON. En cas d'erreur, le corps est `{ "message": "
 
 ### Formats
 
-| Méthode | URL            | Réponse                                             |
-| ------- | -------------- | --------------------------------------------------- |
+| Méthode | URL            | Réponse                                                  |
+| ------- | -------------- | -------------------------------------------------------- |
 | GET     | `/api/formats` | `200` – `[{ "id": 1, "nom": "Petite", "prix": 8 }, ...]` |
 
 ### Garnitures
 
 `{categorie}` = `viandes` ou `legumes`.
 
-| Méthode | URL                                | Corps                                | Réponses                                                         |
-| ------- | ---------------------------------- | ------------------------------------ | ---------------------------------------------------------------- |
-| GET     | `/api/garnitures/{categorie}`      | –                                    | `200` – `[{ "id": 1, "nom": "Pepperoni", "prix": 3 }, ...]`      |
-| POST    | `/api/garnitures/{categorie}`      | `{ "nom": "Bacon", "prix": 3 }`      | `201` – garniture créée · `400` données invalides · `409` existe déjà |
-| DELETE  | `/api/garnitures/{categorie}/{id}` | –                                    | `204` – supprimée · `400` id invalide · `404` introuvable        |
+| Méthode | URL                                | Corps                           | Réponses                                                              |
+| ------- | ---------------------------------- | ------------------------------- | --------------------------------------------------------------------- |
+| GET     | `/api/garnitures/{categorie}`      | –                               | `200` – `[{ "id": 1, "nom": "Pepperoni", "prix": 3 }, ...]`           |
+| POST    | `/api/garnitures/{categorie}`      | `{ "nom": "Bacon", "prix": 3 }` | `201` – garniture créée · `400` données invalides · `409` existe déjà |
+| DELETE  | `/api/garnitures/{categorie}/{id}` | –                               | `204` – supprimée · `400` id invalide · `404` introuvable             |
 
 - `prix` est facultatif : 3 $ par défaut pour une viande, 1 $ pour un légume.
 - POST et DELETE sont **protégés** par `exigerAdmin` : sans session admin, la réponse est `401 { "message": "Authentification requise (POST /api/login)" }`. Voir [Authentification](#authentification-et-administration-sections-4-et-5) pour les appeler depuis Postman.
 
 ### Commandes
 
-| Méthode | URL              | Corps                                                    | Réponses                                       |
-| ------- | ---------------- | -------------------------------------------------------- | ---------------------------------------------- |
-| GET     | `/api/commandes` | –                                                        | `200` – liste, plus récentes en premier        |
+| Méthode | URL              | Corps                                                    | Réponses                                         |
+| ------- | ---------------- | -------------------------------------------------------- | ------------------------------------------------ |
+| GET     | `/api/commandes` | –                                                        | `200` – liste, plus récentes en premier          |
 | POST    | `/api/commandes` | `{ "formatId": 2, "viandeId": 1, "legumeIds": [5, 7] }` | `201` – commande créée · `400` données invalides |
 
 - `formatId` : obligatoire.
@@ -173,13 +174,13 @@ const commande = await reponse.json();
 
 L'authentification utilise une **session côté serveur** (`express-session`) : le navigateur ne reçoit qu'un cookie `pizzeria.sid` (httpOnly, SameSite=Lax, HTTPS en production). Les données de session sont stockées dans la table `session` de PostgreSQL.
 
-| Méthode | URL            | Comportement                                                                                       |
-| ------- | -------------- | -------------------------------------------------------------------------------------------------- |
-| GET     | `/api/login`   | Page HTML avec le formulaire (`nom_utilisateur`, `mot_de_passe`). Déjà connecté → redirige vers `/api/gestion`. |
-| POST    | `/api/login`   | Identifiants valides → `303` vers `/api/gestion`. Invalides → `401`, même page avec un message d'erreur. Champ vide → `400`. |
-| POST    | `/api/logout`  | Termine la session → `303` vers `/api/login`.                                                       |
-| GET     | `/api/gestion` | Formulaire d'ajout d'un légume + liste des légumes. **Non connecté → `303` vers `/api/login`.**      |
-| POST    | `/api/gestion` | Ajoute le légume (`nom`, `prix`) puis `303` vers `/api/gestion` avec un message de succès. Erreur → `400`/`409` avec message. **Non connecté → `303` vers `/api/login`.** |
+| Méthode | URL            | Comportement                                                                                                                                                                     |
+| ------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET     | `/api/login`   | Page HTML avec le formulaire (`nom_utilisateur`, `mot_de_passe`). Déjà connecté → redirige vers `/api/gestion`.                                                                  |
+| POST    | `/api/login`   | Identifiants valides → `303` vers `/api/gestion`. Invalides → `401`, même page avec un message d'erreur. Champ vide → `400`.                                                     |
+| POST    | `/api/logout`  | Termine la session → `303` vers `/api/login`.                                                                                                                                    |
+| GET     | `/api/gestion` | Formulaire d'ajout d'un légume + liste des légumes. **Non connecté → `303` vers `/api/login`.**                                                                                  |
+| POST    | `/api/gestion` | Ajoute le légume (`nom`, `prix`) puis `303` vers `/api/gestion` avec un message de succès. Erreur → `400`/`409` avec message. **Non connecté → `303` vers `/api/login`.**         |
 
 `POST /api/login` accepte un formulaire HTML (`application/x-www-form-urlencoded`) **ou** du JSON (`{ "nom_utilisateur": "...", "mot_de_passe": "..." }`).
 
@@ -203,31 +204,29 @@ Si le compte existe déjà, son mot de passe est remplacé. Le mot de passe est 
 ```js
 import { exigerAdmin, exigerConnexion } from '../middleware/auth.js';
 
-router.post('/', exigerAdmin, ...);      // API JSON : 401 si non connecté
+router.post('/', exigerAdmin, ...);         // API JSON : 401 si non connecté
 router.get('/page', exigerConnexion, ...); // page HTML : redirection vers /api/login
 ```
 
 L'admin connecté est disponible dans `req.session.admin` (`{ id, nomUtilisateur }`).
 
-### Pour les tests (section 6)
+---
 
-`app.js` exporte l'application sans démarrer le serveur. Avec `NODE_ENV=test`, les sessions sont gardées en mémoire. Exemple avec `supertest` :
+## Tests et validation (Section 6)
 
-```js
-import request from 'supertest';
-import app from '../app.js';
-import { creerOuMettreAJourAdmin } from '../models/administrateurs.js';
+### Exécution des tests automatisés (Sections 6.1, 6.2 et 6.3)
 
-await creerOuMettreAJourAdmin('admin-test', 'motdepasse123');
-const agent = request.agent(app); // garde le cookie entre les requêtes
-await agent.post('/api/login').type('form')
-    .send({ nom_utilisateur: 'admin-test', mot_de_passe: 'motdepasse123' })
-    .expect(303).expect('Location', '/api/gestion');
-await agent.get('/api/gestion').expect(200);
+`app.js` exporte l'application Express sans démarrer le serveur. La suite [`tests/api.test.js`](tests/api.test.js) utilise le module natif `node:test` et `supertest` pour valider les routes REST, l'authentification, les autorisations et la persistance PostgreSQL :
+
+```bash
+NODE_ENV=test npm test
 ```
-## Tests des interactions Frontend / Backend / PostgreSQL (Section 6.3)
 
-### Scénario 1 : Création et persistance d'une commande depuis l'interface React
+Une collection Postman ([`tests/pizzeria_postman_collection.json`](tests/pizzeria_postman_collection.json)) et le rapport d'exécution ([`tests/postman_test_results.json`](tests/postman_test_results.json)) sont également inclus dans `tests/`.
+
+### Tests des interactions Frontend / Backend / PostgreSQL (Section 6.3)
+
+#### Scénario 1 : Création et persistance d'une commande depuis l'interface React
 1. **Action :** Sur la page principale (`http://localhost:3000/`), sélection du format **Moyenne** (12,00 $), de la viande **Pepperoni** (3,00 $) et des légumes **Oignon** (1,00 $) et **Olives** (1,00 $), puis clic sur **Commander**.
 2. **Résultat attendu :**
    - Une requête `POST /api/commandes` est envoyée au serveur Express avec `{ formatId: 2, viandeId: 1, legumeIds: [5, 7] }`.
@@ -237,7 +236,7 @@ await agent.get('/api/gestion').expect(200);
    - Affichage frontend : `captures/01-commande-frontend.png`
    - Données persistées dans PostgreSQL : `captures/02-commande-postgres.png`
 
-### Scénario 2 : Ajout d'une garniture par l'administrateur et mise à jour dynamique du menu
+#### Scénario 2 : Ajout d'une garniture par l'administrateur et mise à jour dynamique du menu
 1. **Action :** Connexion via `/api/login`, puis ajout du légume **Ananas** au prix de **1.50 $** via le formulaire protégé `/api/gestion`.
 2. **Résultat attendu :**
    - Le serveur enregistre la ligne dans la table `garnitures` (`type = 'legume'`).
@@ -245,13 +244,15 @@ await agent.get('/api/gestion').expect(200);
 3. **Preuve :**
    - Menu mis à jour : `captures/03-gestion-et-menu.png`
 
-### Vérification automatisée associée (`tests/api.test.js`)
+#### Vérification automatisée associée (`tests/api.test.js`)
 Les mêmes flux sont également validés automatiquement par la suite `6.3 – Persistance PostgreSQL et cohérence des données` dans `tests/api.test.js` (`npm test`), qui interroge directement PostgreSQL après les appels HTTP.
+
+---
 
 ## Déploiement en production (Section 7)
 
 ### URL publique de l'application
-- **Application en ligne :** `https://inf5190-pizzeria.onrender.com` *(vérifier que l'URL correspond exactement à celle affichée sur Render)*
+- **Application en ligne :** `https://inf5190-pizzeria.onrender.com`
 - **Interface d'administration :** `https://inf5190-pizzeria.onrender.com/api/login`
 
 > **Note :** L'application étant hébergée sur une instance gratuite Render, le service se met en veille après 15 minutes d'inactivité ; la première requête après une pause peut prendre environ 50 secondes pour démarrer le serveur.
@@ -266,18 +267,3 @@ L'ensemble de l'application (frontend, backend et base de données) est héberg�
 2. **Initialisation :** Le schéma PostgreSQL (`npm run db:init`) et le compte administrateur (`npm run admin:create`) ont été initialisés sur l'instance PostgreSQL de production.
 3. **Exécution :** Le serveur démarre avec `npm start` (`node server.js`). En production (`NODE_ENV=production`), Express active `trust proxy` afin de supporter le proxy inverse HTTPS de Render et sécuriser les cookies de session (`pizzeria.sid` avec `secure: true` et `httpOnly: true`).
 4. **Persistance :** Les formats, garnitures, commandes, comptes administrateurs et sessions utilisateurs (`connect-pg-simple`) sont tous stockés de manière persistante dans la base de données PostgreSQL de Render.
-
-## Déploiement en production (Section 7)
-
-### URL publique de l'application
-* **Application en ligne :** `https://<votre-service>.onrender.com` *(remplacez par votre lien Render exact)*
-
-### Plateforme d'hébergement
-L'ensemble de l'application (frontend, backend et base de données) est hébergé sur **Render** :
-* **Service Web (Node.js) :** Héberge le serveur Express 5 qui sert à la fois les fichiers statiques compilés de l'interface React (`frontend/dist`) sur `/` et les routes de l'API REST ainsi que les pages d'administration (`/api/...`).
-* **Base de données (PostgreSQL) :** Instance PostgreSQL managée sur Render, reliée au service web via la variable d'environnement `DATABASE_URL` avec connexion sécurisée (`DB_SSL=true`).
-
-### Architecture de déploiement
-1. **Build :** Lors du déploiement sur Render, la commande `npm install && npm run build` installe les dépendances du backend et compile l'application React avec Vite dans `frontend/dist`.
-2. **Exécution :** Le serveur démarre avec `npm start` (`node server.js`). En production (`NODE_ENV=production`), Express active `trust proxy` afin de supporter le proxy inverse HTTPS de Render et sécuriser les cookies de session (`pizzeria.sid` avec `secure: true` et `httpOnly: true`).
-3. **Persistance :** Les formats, garnitures, commandes, comptes administrateurs et sessions utilisateurs (`connect-pg-simple`) sont tous stockés de manière persistante dans la base de données PostgreSQL de Render.
