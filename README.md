@@ -266,3 +266,18 @@ L'ensemble de l'application (frontend, backend et base de données) est héberg�
 2. **Initialisation :** Le schéma PostgreSQL (`npm run db:init`) et le compte administrateur (`npm run admin:create`) ont été initialisés sur l'instance PostgreSQL de production.
 3. **Exécution :** Le serveur démarre avec `npm start` (`node server.js`). En production (`NODE_ENV=production`), Express active `trust proxy` afin de supporter le proxy inverse HTTPS de Render et sécuriser les cookies de session (`pizzeria.sid` avec `secure: true` et `httpOnly: true`).
 4. **Persistance :** Les formats, garnitures, commandes, comptes administrateurs et sessions utilisateurs (`connect-pg-simple`) sont tous stockés de manière persistante dans la base de données PostgreSQL de Render.
+
+## Déploiement en production (Section 7)
+
+### URL publique de l'application
+* **Application en ligne :** `https://<votre-service>.onrender.com` *(remplacez par votre lien Render exact)*
+
+### Plateforme d'hébergement
+L'ensemble de l'application (frontend, backend et base de données) est hébergé sur **Render** :
+* **Service Web (Node.js) :** Héberge le serveur Express 5 qui sert à la fois les fichiers statiques compilés de l'interface React (`frontend/dist`) sur `/` et les routes de l'API REST ainsi que les pages d'administration (`/api/...`).
+* **Base de données (PostgreSQL) :** Instance PostgreSQL managée sur Render, reliée au service web via la variable d'environnement `DATABASE_URL` avec connexion sécurisée (`DB_SSL=true`).
+
+### Architecture de déploiement
+1. **Build :** Lors du déploiement sur Render, la commande `npm install && npm run build` installe les dépendances du backend et compile l'application React avec Vite dans `frontend/dist`.
+2. **Exécution :** Le serveur démarre avec `npm start` (`node server.js`). En production (`NODE_ENV=production`), Express active `trust proxy` afin de supporter le proxy inverse HTTPS de Render et sécuriser les cookies de session (`pizzeria.sid` avec `secure: true` et `httpOnly: true`).
+3. **Persistance :** Les formats, garnitures, commandes, comptes administrateurs et sessions utilisateurs (`connect-pg-simple`) sont tous stockés de manière persistante dans la base de données PostgreSQL de Render.
