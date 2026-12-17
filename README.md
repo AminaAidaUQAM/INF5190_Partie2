@@ -1,5 +1,11 @@
 # Pizzeria – INF5190, Partie 2
 
+Équipe:
+- Amina Aida (AIDA70570200)
+- Edward Ionut Vigaru (VIGE72050109)
+- Kameha Dylan Labaste-Nauta (LABK02049404)
+- Alex Ssuto (SSUA88060309)
+
 Application monopage (SPA) de commande de pizzas.
 
 - **Frontend** : React + Vite (`frontend/`)
